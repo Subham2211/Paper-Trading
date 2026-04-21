@@ -1,0 +1,1325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TradeLearn — Paper Trading</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0A0E1A;
+  --bg2:#0F1629;
+  --bg3:#141B2D;
+  --card:#161D30;
+  --card2:#1C2540;
+  --border:#1E2A45;
+  --border2:#243050;
+  --accent:#6C63FF;
+  --accent2:#8B5CF6;
+  --accent-glow:rgba(108,99,255,0.2);
+  --green:#00D97E;
+  --green-dim:rgba(0,217,126,0.12);
+  --red:#FF4D6A;
+  --red-dim:rgba(255,77,106,0.12);
+  --amber:#F59E0B;
+  --amber-dim:rgba(245,158,11,0.12);
+  --text:#E8EDF5;
+  --text2:#8892A4;
+  --text3:#4A5568;
+  --gold:#F7C948;
+  --teal:#06B6D4;
+  --r:14px;--r-sm:8px;--r-lg:20px;--r-xl:28px;
+}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow:hidden}
+
+/* ─── SCREEN SYSTEM ─── */
+.screen{display:none;width:100vw;height:100vh;overflow:hidden;animation:fadeIn .35s ease}
+.screen.active{display:flex}
+@keyframes fadeIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes slideUp{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+@keyframes ticker{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+@keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@keyframes countUp{from{opacity:0}to{opacity:1}}
+@keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+
+/* ─── TICKER TAPE ─── */
+.ticker-wrap{background:var(--card);border-bottom:1px solid var(--border);overflow:hidden;height:32px;display:flex;align-items:center}
+.ticker-inner{display:flex;gap:0;white-space:nowrap;animation:ticker 25s linear infinite}
+.ticker-item{font-size:11px;font-family:'JetBrains Mono',monospace;padding:0 20px;display:flex;align-items:center;gap:6px}
+.ticker-sym{color:var(--text);font-weight:600}
+.ticker-price{color:var(--text2)}
+.t-up{color:var(--green)}.t-down{color:var(--red)}
+
+/* ─── MAIN APP LAYOUT ─── */
+.app-wrap{display:flex;flex-direction:column;width:100%;height:100%}
+.app-body{display:flex;flex:1;overflow:hidden}
+
+/* ─── SIDEBAR ─── */
+.sidebar{width:220px;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0}
+.sidebar-logo{padding:18px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+.logo-icon{width:34px;height:34px;background:var(--accent);border-radius:10px;display:flex;align-items:center;justify-content:center}
+.logo-icon svg{width:18px;height:18px;fill:none;stroke:white;stroke-width:2.5}
+.logo-text{font-size:15px;font-weight:700;color:var(--text)}
+.logo-badge{font-size:9px;background:var(--accent-glow);color:var(--accent);border:1px solid var(--accent);padding:2px 6px;border-radius:10px;margin-top:2px}
+.sidebar-user{padding:14px 16px;border-bottom:1px solid var(--border)}
+.user-row{display:flex;align-items:center;gap:10px}
+.avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:white;flex-shrink:0}
+.user-name{font-size:13px;font-weight:600;color:var(--text)}
+.user-sub{font-size:11px;color:var(--text2)}
+.xp-row{display:flex;justify-content:space-between;font-size:10px;color:var(--text3);margin:8px 0 3px}
+.xp-track{height:4px;background:var(--border2);border-radius:2px;overflow:hidden}
+.xp-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:2px;width:50%;transition:width .8s ease}
+.nav-section{padding:10px 8px;flex:1;overflow-y:auto}
+.nav-group-label{font-size:9px;font-weight:700;color:var(--text3);letter-spacing:1px;text-transform:uppercase;padding:8px 8px 4px}
+.nav-item{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:var(--r-sm);cursor:pointer;font-size:13px;font-weight:500;color:var(--text2);transition:all .15s;margin-bottom:1px;user-select:none}
+.nav-item:hover{background:var(--card2);color:var(--text)}
+.nav-item.active{background:var(--accent-glow);color:var(--accent);border:1px solid rgba(108,99,255,0.25)}
+.nav-item svg{width:15px;height:15px;flex-shrink:0}
+.nav-badge{margin-left:auto;background:var(--red);color:white;font-size:9px;font-weight:700;padding:1px 6px;border-radius:10px}
+.sidebar-footer{padding:14px 16px;border-top:1px solid var(--border)}
+.bp-card{background:var(--card);border:1px solid var(--border2);border-radius:var(--r-sm);padding:10px 12px}
+.bp-label{font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.bp-value{font-size:18px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--green)}
+
+/* ─── MAIN CONTENT ─── */
+.content{flex:1;overflow-y:auto;padding:24px}
+.page-inner{display:none;animation:fadeIn .3s ease}
+.page-inner.active{display:block}
+
+/* ─── ONBOARDING ─── */
+#screen-onboard{background:var(--bg);align-items:center;justify-content:center;flex-direction:column}
+.onboard-bg{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.onboard-bg-circle{position:absolute;border-radius:50%;opacity:.08}
+.ob-c1{width:600px;height:600px;background:var(--accent);top:-200px;left:-200px}
+.ob-c2{width:400px;height:400px;background:var(--teal);bottom:-100px;right:-100px}
+.onboard-card{background:var(--card);border:1px solid var(--border2);border-radius:var(--r-xl);padding:48px 44px;max-width:460px;width:90%;text-align:center;position:relative;z-index:1}
+.onboard-slide{display:none;animation:slideUp .4s ease}
+.onboard-slide.active{display:block}
+.onboard-trophy{font-size:64px;margin-bottom:8px;display:block;animation:pulse 2s infinite}
+.onboard-chart-icon{width:80px;height:80px;background:var(--accent-glow);border:2px solid var(--accent);border-radius:24px;margin:0 auto 16px;display:flex;align-items:center;justify-content:center}
+.onboard-h{font-size:36px;font-weight:800;line-height:1.15;margin-bottom:14px;color:var(--text)}
+.onboard-h span{background:linear-gradient(135deg,var(--accent),var(--teal));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.onboard-p{font-size:15px;color:var(--text2);line-height:1.7;margin-bottom:28px}
+.onboard-dots{display:flex;justify-content:center;gap:6px;margin-bottom:24px}
+.ob-dot{width:8px;height:8px;border-radius:50%;background:var(--border2);transition:all .3s}
+.ob-dot.active{background:var(--accent);width:22px}
+.btn-ob{display:block;width:100%;padding:15px;background:var(--accent);color:white;font-size:15px;font-weight:700;border-radius:12px;border:none;cursor:pointer;font-family:'Inter',sans-serif;transition:all .2s}
+.btn-ob:hover{background:var(--accent2);transform:translateY(-1px)}
+.ob-login{font-size:13px;color:var(--text2);margin-top:14px}
+.ob-login a{color:var(--accent);cursor:pointer;text-decoration:none;font-weight:600}
+.ob-login a:hover{text-decoration:underline}
+.mini-chart{margin:0 auto 24px;width:180px;height:60px;position:relative}
+.mini-chart svg{width:100%;height:100%}
+
+/* ─── LOGIN ─── */
+#screen-login{background:var(--bg);align-items:center;justify-content:center}
+.login-card{background:var(--card);border:1px solid var(--border2);border-radius:var(--r-xl);padding:40px;max-width:420px;width:90%;position:relative;z-index:1}
+.login-title{font-size:24px;font-weight:800;text-align:center;margin-bottom:4px}
+.login-sub{font-size:13px;color:var(--text2);text-align:center;margin-bottom:28px}
+.form-group{margin-bottom:16px}
+.form-label{font-size:12px;font-weight:600;color:var(--text2);margin-bottom:6px;display:block;text-transform:uppercase;letter-spacing:.4px}
+.form-input{width:100%;background:var(--bg3);border:1.5px solid var(--border2);color:var(--text);font-size:14px;font-family:'Inter',sans-serif;padding:12px 14px;border-radius:var(--r-sm);outline:none;transition:border .2s}
+.form-input:focus{border-color:var(--accent)}
+.form-input::placeholder{color:var(--text3)}
+.btn-login{width:100%;padding:14px;background:var(--accent);color:white;font-size:15px;font-weight:700;border-radius:var(--r-sm);border:none;cursor:pointer;font-family:'Inter',sans-serif;margin-top:6px;transition:all .2s}
+.btn-login:hover{background:var(--accent2);transform:translateY(-1px)}
+.login-divider{display:flex;align-items:center;gap:12px;margin:20px 0;color:var(--text3);font-size:12px}
+.login-divider::before,.login-divider::after{content:'';flex:1;height:1px;background:var(--border)}
+.demo-btn{width:100%;padding:12px;background:transparent;border:1.5px solid var(--border2);color:var(--text2);font-size:13px;font-weight:600;border-radius:var(--r-sm);cursor:pointer;font-family:'Inter',sans-serif;transition:all .2s}
+.demo-btn:hover{border-color:var(--accent);color:var(--accent)}
+.login-footer{text-align:center;font-size:13px;color:var(--text2);margin-top:20px}
+.login-footer a{color:var(--accent);cursor:pointer;font-weight:600}
+
+/* ─── PAGE HEADER ─── */
+.ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}
+.ph-title{font-size:22px;font-weight:800;color:var(--text)}
+.ph-sub{font-size:12px;color:var(--text2);margin-top:2px}
+
+/* ─── CARD ─── */
+.c{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:20px}
+.c-sm{padding:14px}
+
+/* ─── HERO PORTFOLIO ─── */
+.hero{background:var(--card2);border:1px solid var(--border2);border-radius:var(--r-lg);padding:24px;margin-bottom:18px;position:relative;overflow:hidden}
+.hero::before{content:'';position:absolute;top:-40px;right:-40px;width:200px;height:200px;background:var(--accent);opacity:.05;border-radius:50%}
+.hero-label{font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px}
+.hero-val{font-size:36px;font-weight:800;font-family:'JetBrains Mono',monospace;color:var(--text);margin-bottom:4px}
+.hero-delta{font-size:14px;font-weight:600}
+.hero-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.hero-stat{background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:var(--r-sm);padding:12px}
+.hero-stat-l{font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.hero-stat-v{font-size:15px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--text)}
+
+/* ─── METRICS ─── */
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}
+.metric{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px}
+.m-label{font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;font-weight:600}
+.m-val{font-size:20px;font-weight:700;font-family:'JetBrains Mono',monospace}
+.m-delta{font-size:11px;font-weight:600;margin-top:3px}
+.up{color:var(--green)}.down{color:var(--red)}
+
+/* ─── GRID ─── */
+.g2{display:grid;grid-template-columns:3fr 2fr;gap:14px;margin-bottom:14px}
+.g2b{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+
+/* ─── CHART ─── */
+.ch{position:relative;height:200px}
+.ch-sm{position:relative;height:150px}
+.section-label{font-size:10px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.8px;margin-bottom:12px}
+
+/* ─── WATCHLIST ─── */
+.wl-item{display:flex;align-items:center;gap:12px;padding:13px 16px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .15s;position:relative}
+.wl-item:last-child{border-bottom:none}
+.wl-item:hover{background:var(--card2)}
+.wl-item::after{content:'›';position:absolute;right:16px;color:var(--text3);font-size:16px}
+.wl-logo{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex-shrink:0}
+.wl-name{font-size:14px;font-weight:700;color:var(--text)}
+.wl-full{font-size:11px;color:var(--text2);margin-top:1px}
+.wl-spark{margin:0 auto;flex-shrink:0}
+.wl-right{text-align:right;flex-shrink:0;margin-right:20px}
+.wl-price{font-size:15px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--text)}
+.wl-chg{font-size:12px;font-weight:600;margin-top:2px}
+
+/* ─── PILL GROUP ─── */
+.pills{display:flex;gap:6px;margin-bottom:14px}
+.pill{padding:6px 14px;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;border:1.5px solid var(--border2);color:var(--text2);transition:all .15s;user-select:none}
+.pill.active{background:var(--accent);color:white;border-color:var(--accent)}
+.pill:hover:not(.active){border-color:var(--accent);color:var(--accent)}
+
+/* ─── TRADE ─── */
+.trade-wrap{display:grid;grid-template-columns:1fr 320px;gap:16px}
+.stock-header{display:flex;align-items:center;gap:14px;margin-bottom:20px;padding:16px;background:var(--card2);border-radius:var(--r);border:1px solid var(--border2)}
+.sh-logo{width:48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;flex-shrink:0}
+.sh-sym{font-size:18px;font-weight:800;color:var(--text)}
+.sh-name{font-size:12px;color:var(--text2)}
+.sh-price{font-size:28px;font-weight:800;font-family:'JetBrains Mono',monospace;margin-left:auto}
+.sh-chg{font-size:13px;font-weight:700;margin-left:8px;margin-top:4px;align-self:flex-end}
+.order-panel{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:18px;position:sticky;top:0}
+.order-tabs{display:grid;grid-template-columns:1fr 1fr;border:1.5px solid var(--border2);border-radius:var(--r-sm);overflow:hidden;margin-bottom:16px}
+.otab{padding:11px;text-align:center;font-size:13px;font-weight:700;cursor:pointer;transition:all .2s;color:var(--text2)}
+.otab.buy.active{background:var(--green);color:#0A0E1A}
+.otab.sell.active{background:var(--red);color:white}
+.igrp{margin-bottom:13px}
+.ilabel{font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;margin-bottom:5px;display:block}
+.tinput{width:100%;background:var(--bg3);border:1.5px solid var(--border2);color:var(--text);font-size:14px;font-family:'JetBrains Mono',monospace;padding:11px 13px;border-radius:var(--r-sm);outline:none;transition:border .2s}
+.tinput:focus{border-color:var(--accent)}
+select.tinput{cursor:pointer}
+.order-summary{background:var(--bg3);border-radius:var(--r-sm);padding:12px;margin-bottom:13px;border:1px solid var(--border)}
+.or{display:flex;justify-content:space-between;font-size:12px;padding:3px 0}
+.or-l{color:var(--text2)}.or-v{font-weight:600;font-family:'JetBrains Mono',monospace;color:var(--text)}
+.btn-trade{width:100%;padding:14px;font-size:15px;font-weight:700;border-radius:var(--r-sm);border:none;cursor:pointer;font-family:'Inter',sans-serif;transition:all .2s;margin-bottom:6px}
+.btn-trade:hover{transform:translateY(-1px);opacity:.9}
+.btn-buy{background:var(--green);color:#0A0E1A}
+.btn-sell{background:var(--red);color:white}
+.btn-outline-sm{background:transparent;border:1.5px solid var(--border2);color:var(--text2);padding:8px 14px;border-radius:var(--r-sm);font-size:12px;font-weight:600;cursor:pointer;font-family:'Inter',sans-serif;transition:all .2s}
+.btn-outline-sm:hover{border-color:var(--accent);color:var(--accent)}
+.stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.stat-mini{background:var(--bg3);border-radius:var(--r-sm);padding:10px;text-align:center;border:1px solid var(--border)}
+.sm-l{font-size:10px;color:var(--text2);margin-bottom:3px}
+.sm-v{font-size:13px;font-weight:700;font-family:'JetBrains Mono',monospace}
+
+/* ─── HOLDINGS TABLE ─── */
+.ht{width:100%;border-collapse:collapse}
+.ht th{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;padding:10px 14px;text-align:left;border-bottom:1px solid var(--border)}
+.ht td{padding:13px 14px;font-size:13px;border-bottom:1px solid var(--border);font-family:'JetBrains Mono',monospace}
+.ht td:first-child{font-family:'Inter',sans-serif}
+.ht tr:last-child td{border-bottom:none}
+.ht tr:hover td{background:var(--card2)}
+.ht-sym{font-weight:700;color:var(--text);font-size:13px;font-family:'Inter',sans-serif}
+.ht-name{font-size:11px;color:var(--text2);font-family:'Inter',sans-serif}
+
+/* ─── LEARN ─── */
+.lesson{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .15s}
+.lesson:hover{background:var(--card2)}
+.lesson:last-child{border-bottom:none}
+.lesson-icon{width:40px;height:40px;border-radius:12px;background:var(--card2);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.lesson-title{font-size:14px;font-weight:600;color:var(--text)}
+.lesson-sub{font-size:11px;color:var(--text2);margin-top:2px}
+.l-bar{height:4px;background:var(--border2);border-radius:2px;overflow:hidden;margin-top:6px}
+.l-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--accent),var(--teal))}
+.l-status{margin-left:auto;flex-shrink:0}
+.check-icon{width:24px;height:24px;border-radius:50%;background:var(--green);display:flex;align-items:center;justify-content:center}
+.lock-icon{width:24px;height:24px;border-radius:50%;background:var(--border2);display:flex;align-items:center;justify-content:center}
+.xp-pill{background:var(--amber-dim);color:var(--amber);font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;border:1px solid rgba(245,158,11,.3)}
+
+/* ─── CHALLENGES ─── */
+.chal{background:var(--card2);border:1px solid var(--border2);border-radius:var(--r);padding:16px;margin-bottom:12px}
+.chal-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
+.chal-title{font-size:14px;font-weight:700;color:var(--accent)}
+.chal-timer{font-size:11px;color:var(--amber);background:var(--amber-dim);padding:3px 9px;border-radius:20px;font-weight:600;border:1px solid rgba(245,158,11,.2)}
+.chal-desc{font-size:13px;color:var(--text2);margin-bottom:10px}
+.chal-bar{height:6px;background:var(--border2);border-radius:3px;overflow:hidden;margin-bottom:6px}
+.chal-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--accent),var(--teal))}
+.chal-foot{display:flex;justify-content:space-between;align-items:center;font-size:12px}
+.chal-prog{color:var(--text2)}
+
+/* ─── BADGES ─── */
+.badge-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.badge-card{background:var(--card2);border:1px solid var(--border2);border-radius:var(--r);padding:16px;text-align:center;transition:all .2s;cursor:pointer}
+.badge-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.badge-card.locked{opacity:.4}
+.badge-icon{font-size:28px;margin-bottom:8px}
+.badge-name{font-size:12px;font-weight:700;color:var(--text);margin-bottom:2px}
+.badge-desc{font-size:10px;color:var(--text2)}
+
+/* ─── PROFILE ─── */
+.profile-hero{background:var(--card2);border:1px solid var(--border2);border-radius:var(--r-lg);padding:24px;display:flex;align-items:center;gap:18px;margin-bottom:18px}
+.profile-avatar-lg{width:68px;height:68px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;color:white;flex-shrink:0;border:3px solid var(--accent)}
+.profile-name{font-size:20px;font-weight:800;color:var(--text)}
+.profile-title{font-size:13px;color:var(--text2);margin-top:2px}
+.level-row{display:flex;justify-content:space-between;font-size:11px;margin:10px 0 4px}
+.lv-bar{height:7px;background:var(--border2);border-radius:4px;overflow:hidden}
+.lv-fill{height:100%;border-radius:4px;background:linear-gradient(90deg,var(--accent),var(--teal));width:50%}
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}
+.stat-box{background:var(--card);border:1px solid var(--border);border-radius:var(--r-sm);padding:14px;text-align:center}
+.sb-val{font-size:18px;font-weight:800;font-family:'JetBrains Mono',monospace;margin-bottom:3px}
+.sb-lbl{font-size:10px;color:var(--text2);font-weight:600;text-transform:uppercase;letter-spacing:.3px}
+.setting-row{display:flex;justify-content:space-between;align-items:center;padding:13px 0;border-bottom:1px solid var(--border)}
+.setting-row:last-child{border-bottom:none}
+.setting-label{font-size:14px;color:var(--text);font-weight:500}
+.toggle{width:42px;height:23px;border-radius:12px;background:var(--accent);cursor:pointer;position:relative;transition:background .2s;flex-shrink:0}
+.toggle.off{background:var(--border2)}
+.toggle-thumb{width:19px;height:19px;background:white;border-radius:50%;position:absolute;top:2px;right:2px;transition:all .2s}
+.toggle.off .toggle-thumb{right:21px}
+
+/* ─── STREAK ─── */
+.streak-row{display:flex;gap:6px;margin-top:8px}
+.s-dot{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;border:2px solid transparent}
+.s-dot.lit{background:var(--amber-dim);border-color:var(--amber)}
+.s-dot.dim{background:var(--card2)}
+
+/* ─── TOAST ─── */
+#toast{position:fixed;bottom:24px;right:24px;background:var(--card2);border:1px solid var(--border2);color:var(--text);padding:13px 20px;border-radius:12px;font-size:14px;font-weight:600;opacity:0;transform:translateY(10px);transition:all .3s;pointer-events:none;z-index:9999;max-width:320px}
+#toast.show{opacity:1;transform:translateY(0)}
+#toast .t-icon{display:inline-block;margin-right:6px}
+
+/* ─── CONFIRM MODAL ─── */
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:888;display:none;align-items:center;justify-content:center}
+.modal-backdrop.show{display:flex}
+.modal{background:var(--card);border:1px solid var(--border2);border-radius:var(--r-lg);padding:28px;width:360px;text-align:center}
+.modal-title{font-size:18px;font-weight:800;margin-bottom:8px}
+.modal-body{font-size:14px;color:var(--text2);margin-bottom:20px;line-height:1.6}
+.modal-btns{display:flex;gap:10px}
+.modal-btns button{flex:1;padding:12px;border-radius:var(--r-sm);font-size:14px;font-weight:700;cursor:pointer;font-family:'Inter',sans-serif;border:none;transition:all .2s}
+.modal-cancel{background:var(--border2);color:var(--text2)}
+.modal-cancel:hover{background:var(--border)}
+.modal-confirm-buy{background:var(--green);color:#0A0E1A}
+.modal-confirm-sell{background:var(--red);color:white}
+
+/* scrollbar */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════
+  SCREEN 1 — ONBOARDING
+══════════════════════════════════════════════ -->
+<div id="screen-onboard" class="screen active">
+  <div class="onboard-bg">
+    <div class="onboard-bg-circle ob-c1"></div>
+    <div class="onboard-bg-circle ob-c2"></div>
+  </div>
+
+  <!-- Ticker background -->
+  <div style="position:absolute;top:0;left:0;right:0">
+    <div class="ticker-wrap">
+      <div class="ticker-inner" id="ob-ticker">
+        <span class="ticker-item"><span class="ticker-sym">AAPL</span><span class="ticker-price">$183.42</span><span class="t-up">+1.35%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">MSFT</span><span class="ticker-price">$415.30</span><span class="t-up">+0.89%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">GOOGL</span><span class="ticker-price">$156.21</span><span class="t-down">-0.42%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">TSLA</span><span class="ticker-price">$173.20</span><span class="t-down">-1.05%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">AMZN</span><span class="ticker-price">$178.65</span><span class="t-up">+1.12%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">NVDA</span><span class="ticker-price">$890.50</span><span class="t-up">+2.34%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">META</span><span class="ticker-price">$523.80</span><span class="t-up">+0.76%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">BTC</span><span class="ticker-price">$67,420</span><span class="t-up">+3.12%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">AAPL</span><span class="ticker-price">$183.42</span><span class="t-up">+1.35%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">MSFT</span><span class="ticker-price">$415.30</span><span class="t-up">+0.89%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">GOOGL</span><span class="ticker-price">$156.21</span><span class="t-down">-0.42%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">TSLA</span><span class="ticker-price">$173.20</span><span class="t-down">-1.05%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">AMZN</span><span class="ticker-price">$178.65</span><span class="t-up">+1.12%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">NVDA</span><span class="ticker-price">$890.50</span><span class="t-up">+2.34%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">META</span><span class="ticker-price">$523.80</span><span class="t-up">+0.76%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">BTC</span><span class="ticker-price">$67,420</span><span class="t-up">+3.12%</span></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="onboard-card">
+    <!-- Slide 1 -->
+    <div class="onboard-slide active" id="ob-s1">
+      <span class="onboard-trophy">🏆</span>
+      <h1 class="onboard-h">Learn.<br>Trade.<br><span>Grow.</span></h1>
+      <p class="onboard-p">Practice with virtual money, build real skills, and become a confident investor — risk free.</p>
+      <div class="onboard-dots">
+        <div class="ob-dot active" id="od1"></div>
+        <div class="ob-dot" id="od2"></div>
+        <div class="ob-dot" id="od3"></div>
+      </div>
+      <button class="btn-ob" onclick="nextSlide()">Get Started →</button>
+      <div class="ob-login">Already have an account? <a onclick="goTo('screen-login')">Log in</a></div>
+    </div>
+    <!-- Slide 2 -->
+    <div class="onboard-slide" id="ob-s2">
+      <div style="font-size:56px;margin-bottom:12px">📈</div>
+      <h1 class="onboard-h">Trade with<br><span>$10,000</span><br>Virtual Cash</h1>
+      <p class="onboard-p">Place real market orders, track your portfolio performance, and learn from every trade — with zero risk.</p>
+      <div class="onboard-dots">
+        <div class="ob-dot" id="od1b"></div>
+        <div class="ob-dot active" id="od2b"></div>
+        <div class="ob-dot" id="od3b"></div>
+      </div>
+      <button class="btn-ob" onclick="nextSlide()">Continue →</button>
+    </div>
+    <!-- Slide 3 -->
+    <div class="onboard-slide" id="ob-s3">
+      <div style="font-size:56px;margin-bottom:12px">🎓</div>
+      <h1 class="onboard-h">Earn XP,<br>Unlock <span>Badges</span></h1>
+      <p class="onboard-p">Complete daily challenges, finish lessons, and climb the leaderboard as you level up your investing skills.</p>
+      <div class="onboard-dots">
+        <div class="ob-dot" id="od1c"></div>
+        <div class="ob-dot" id="od2c"></div>
+        <div class="ob-dot active" id="od3c"></div>
+      </div>
+      <button class="btn-ob" onclick="goTo('screen-login')">Create Free Account →</button>
+      <div class="ob-login">Already have an account? <a onclick="goTo('screen-login')">Log in</a></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+  SCREEN 2 — LOGIN
+══════════════════════════════════════════════ -->
+<div id="screen-login" class="screen" style="flex-direction:column">
+  <div class="ticker-wrap">
+    <div class="ticker-inner">
+      <span class="ticker-item"><span class="ticker-sym">AAPL</span><span class="ticker-price">$183.42</span><span class="t-up">+1.35%</span></span>
+      <span class="ticker-item"><span class="ticker-sym">MSFT</span><span class="ticker-price">$415.30</span><span class="t-up">+0.89%</span></span>
+      <span class="ticker-item"><span class="ticker-sym">GOOGL</span><span class="ticker-price">$156.21</span><span class="t-down">-0.42%</span></span>
+      <span class="ticker-item"><span class="ticker-sym">TSLA</span><span class="ticker-price">$173.20</span><span class="t-down">-1.05%</span></span>
+      <span class="ticker-item"><span class="ticker-sym">NVDA</span><span class="ticker-price">$890.50</span><span class="t-up">+2.34%</span></span>
+      <span class="ticker-item"><span class="ticker-sym">AMZN</span><span class="ticker-price">$178.65</span><span class="t-up">+1.12%</span></span>
+      <span class="ticker-item"><span class="ticker-sym">AAPL</span><span class="ticker-price">$183.42</span><span class="t-up">+1.35%</span></span>
+      <span class="ticker-item"><span class="ticker-sym">MSFT</span><span class="ticker-price">$415.30</span><span class="t-up">+0.89%</span></span>
+      <span class="ticker-item"><span class="ticker-sym">GOOGL</span><span class="ticker-price">$156.21</span><span class="t-down">-0.42%</span></span>
+      <span class="ticker-item"><span class="ticker-sym">TSLA</span><span class="ticker-price">$173.20</span><span class="t-down">-1.05%</span></span>
+      <span class="ticker-item"><span class="ticker-sym">NVDA</span><span class="ticker-price">$890.50</span><span class="t-up">+2.34%</span></span>
+      <span class="ticker-item"><span class="ticker-sym">AMZN</span><span class="ticker-price">$178.65</span><span class="t-up">+1.12%</span></span>
+    </div>
+  </div>
+  <div style="flex:1;display:flex;align-items:center;justify-content:center;background:var(--bg)">
+    <div class="login-card">
+      <div style="text-align:center;margin-bottom:20px">
+        <div style="width:44px;height:44px;background:var(--accent);border-radius:12px;margin:0 auto 12px;display:flex;align-items:center;justify-content:center">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><path d="M3 17l6-6 4 4 8-9"/></svg>
+        </div>
+      </div>
+      <div class="login-title">Welcome Back</div>
+      <div class="login-sub">Sign in to your TradeLearn account</div>
+      <div class="form-group">
+        <label class="form-label">Email</label>
+        <input type="email" class="form-input" id="login-email" placeholder="alex@example.com" value="alex@tradelearn.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input type="password" class="form-input" id="login-pass" placeholder="••••••••" value="password123">
+      </div>
+      <div style="text-align:right;font-size:12px;margin-bottom:16px;margin-top:-8px">
+        <a style="color:var(--accent);cursor:pointer">Forgot password?</a>
+      </div>
+      <button class="btn-login" onclick="doLogin()">Sign In →</button>
+      <div class="login-divider">or</div>
+      <button class="demo-btn" onclick="demoLogin()">⚡ Try Demo Account</button>
+      <div class="login-footer">Don't have an account? <a onclick="showToastMsg('Sign up coming soon!','ℹ️')">Sign up free</a></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+  SCREEN 3-8 — MAIN APP
+══════════════════════════════════════════════ -->
+<div id="screen-app" class="screen" style="flex-direction:column">
+  <div class="app-wrap">
+    <!-- Ticker -->
+    <div class="ticker-wrap">
+      <div class="ticker-inner" id="app-ticker">
+        <span class="ticker-item"><span class="ticker-sym">AAPL</span><span class="ticker-price">$183.42</span><span class="t-up">▲+1.35%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">MSFT</span><span class="ticker-price">$415.30</span><span class="t-up">▲+0.89%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">GOOGL</span><span class="ticker-price">$156.21</span><span class="t-down">▼-0.42%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">AMZN</span><span class="ticker-price">$178.65</span><span class="t-up">▲+1.12%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">TSLA</span><span class="ticker-price">$173.20</span><span class="t-down">▼-1.05%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">NVDA</span><span class="ticker-price">$890.50</span><span class="t-up">▲+2.34%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">META</span><span class="ticker-price">$523.80</span><span class="t-up">▲+0.76%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">SPY</span><span class="ticker-price">$523.10</span><span class="t-up">▲+0.54%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">QQQ</span><span class="ticker-price">$445.20</span><span class="t-up">▲+0.81%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">BTC</span><span class="ticker-price">$67,420</span><span class="t-up">▲+3.12%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">AAPL</span><span class="ticker-price">$183.42</span><span class="t-up">▲+1.35%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">MSFT</span><span class="ticker-price">$415.30</span><span class="t-up">▲+0.89%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">GOOGL</span><span class="ticker-price">$156.21</span><span class="t-down">▼-0.42%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">AMZN</span><span class="ticker-price">$178.65</span><span class="t-up">▲+1.12%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">TSLA</span><span class="ticker-price">$173.20</span><span class="t-down">▼-1.05%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">NVDA</span><span class="ticker-price">$890.50</span><span class="t-up">▲+2.34%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">META</span><span class="ticker-price">$523.80</span><span class="t-up">▲+0.76%</span></span>
+        <span class="ticker-item"><span class="ticker-sym">BTC</span><span class="ticker-price">$67,420</span><span class="t-up">▲+3.12%</span></span>
+      </div>
+    </div>
+    <div class="app-body">
+      <!-- Sidebar -->
+      <aside class="sidebar">
+        <div class="sidebar-logo">
+          <div class="logo-icon"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-9"/><path d="M21 7h-5v5"/></svg></div>
+          <div>
+            <div class="logo-text">TradeLearn</div>
+            <div class="logo-badge">PAPER TRADING</div>
+          </div>
+        </div>
+        <div class="sidebar-user">
+          <div class="user-row">
+            <div class="avatar" id="sb-avatar">AX</div>
+            <div style="flex:1;min-width:0">
+              <div class="user-name" id="sb-name">Alex</div>
+              <div class="user-sub">Lv.4 · Beginner Investor</div>
+            </div>
+          </div>
+          <div class="xp-row"><span>XP 750</span><span>1,500</span></div>
+          <div class="xp-track"><div class="xp-fill"></div></div>
+        </div>
+        <nav class="nav-section">
+          <div class="nav-group-label">Trading</div>
+          <div class="nav-item active" id="nav-home" onclick="showPage('home')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+            Dashboard
+          </div>
+          <div class="nav-item" id="nav-watchlist" onclick="showPage('watchlist')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+            Watchlist
+          </div>
+          <div class="nav-item" id="nav-trade" onclick="showPage('trade')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 16V4m0 0L3 8m4-4l4 4M17 8v12m0 0l4-4m-4 4l-4-4"/></svg>
+            Trade
+          </div>
+          <div class="nav-item" id="nav-portfolio" onclick="showPage('portfolio')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/></svg>
+            Portfolio
+          </div>
+          <div class="nav-group-label" style="margin-top:8px">Education</div>
+          <div class="nav-item" id="nav-learn" onclick="showPage('learn')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg>
+            Learn
+          </div>
+          <div class="nav-item" id="nav-challenges" onclick="showPage('challenges')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 2H6v7a6 6 0 0012 0V2z"/><path d="M6 9H4.5a2.5 2.5 0 010-5H6"/><path d="M18 9h1.5a2.5 2.5 0 000-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/></svg>
+            Challenges
+            <span class="nav-badge">3</span>
+          </div>
+          <div class="nav-item" id="nav-profile" onclick="showPage('profile')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            Profile
+          </div>
+        </nav>
+        <div class="sidebar-footer">
+          <div class="bp-card">
+            <div class="bp-label">Buying Power</div>
+            <div class="bp-value" id="sb-bp">$10,000.00</div>
+          </div>
+          <div style="margin-top:10px">
+            <button onclick="doLogout()" style="width:100%;padding:8px;background:transparent;border:1px solid var(--border2);color:var(--text2);border-radius:var(--r-sm);font-size:12px;font-weight:600;cursor:pointer;font-family:'Inter',sans-serif;transition:all .2s" onmouseover="this.style.borderColor='var(--red)';this.style.color='var(--red)'" onmouseout="this.style.borderColor='var(--border2)';this.style.color='var(--text2)'">Sign Out</button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Pages -->
+      <main class="content">
+
+        <!-- ── PAGE: HOME / DASHBOARD ── -->
+        <div id="page-home" class="page-inner active">
+          <div class="ph">
+            <div>
+              <div class="ph-title">Hey, <span id="dash-name">Alex</span>! 👋</div>
+              <div class="ph-sub">Tuesday, April 21, 2026 · Market Open</div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <div style="background:var(--amber-dim);border:1px solid rgba(245,158,11,.3);color:var(--amber);padding:6px 12px;border-radius:20px;font-size:12px;font-weight:700">🔥 7 Day Streak</div>
+              <div style="background:var(--green-dim);border:1px solid rgba(0,217,126,.3);color:var(--green);padding:6px 12px;border-radius:20px;font-size:12px;font-weight:700">● LIVE</div>
+            </div>
+          </div>
+
+          <div class="hero">
+            <div class="hero-label">Portfolio Value</div>
+            <div class="hero-val" id="hero-val">$25,680.40</div>
+            <div class="hero-delta up">▲ 2.45% Today · +$614.20</div>
+            <div class="hero-grid">
+              <div class="hero-stat"><div class="hero-stat-l">Buying Power</div><div class="hero-stat-v" id="hero-bp">$10,000.00</div></div>
+              <div class="hero-stat"><div class="hero-stat-l">Total Return</div><div class="hero-stat-v up">+$1,680.40 (+7.02%)</div></div>
+            </div>
+          </div>
+
+          <div class="metrics">
+            <div class="metric"><div class="m-label">Day P&L</div><div class="m-val up">+$614</div><div class="m-delta up">▲ 2.45%</div></div>
+            <div class="metric"><div class="m-label">Total Trades</div><div class="m-val">23</div><div class="m-delta" style="color:var(--text2)">All time</div></div>
+            <div class="metric"><div class="m-label">Win Rate</div><div class="m-val up">65%</div><div class="m-delta up">15 / 23 wins</div></div>
+            <div class="metric"><div class="m-label">Best Day</div><div class="m-val up">+4.12%</div><div class="m-delta" style="color:var(--text2)">Apr 14</div></div>
+          </div>
+
+          <div class="g2" style="margin-bottom:14px">
+            <div class="c">
+              <div class="section-label">Portfolio Performance — 7 Days</div>
+              <div class="ch"><canvas id="homeChart" role="img" aria-label="Portfolio performance last 7 days">Portfolio rose from $24k to $25,680.</canvas></div>
+            </div>
+            <div class="c">
+              <div class="section-label">Holdings Allocation</div>
+              <div class="ch"><canvas id="allocChart" role="img" aria-label="Holdings allocation">Portfolio breakdown by stock.</canvas></div>
+            </div>
+          </div>
+
+          <div class="g2b">
+            <div class="c">
+              <div class="section-label">Daily Challenge</div>
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
+                <div>
+                  <div style="font-size:14px;font-weight:700;color:var(--accent)">Buy a Tech sector stock</div>
+                  <div style="font-size:12px;color:var(--text2);margin-top:3px">Place a market or limit order for AAPL, MSFT, NVDA, or GOOGL</div>
+                </div>
+                <span class="chal-timer">⏱ 10h 24m</span>
+              </div>
+              <div class="chal-bar"><div class="chal-fill" style="width:0"></div></div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;margin-top:5px">
+                <span style="color:var(--text2)">0 / 1 completed</span>
+                <span class="xp-pill">XP 50</span>
+              </div>
+              <button class="btn-trade btn-buy" style="margin-top:12px;font-size:13px;padding:10px" onclick="showPage('trade')">Trade Now →</button>
+            </div>
+            <div class="c">
+              <div class="section-label">Your Streak</div>
+              <div style="display:flex;align-items:center;gap:12px">
+                <div style="font-size:38px;font-weight:800;color:var(--amber)">7</div>
+                <div>
+                  <div style="font-size:14px;font-weight:700">Days active in a row</div>
+                  <div class="streak-row">
+                    <div class="s-dot lit">🔥</div><div class="s-dot lit">🔥</div><div class="s-dot lit">🔥</div><div class="s-dot lit">🔥</div><div class="s-dot lit">🔥</div><div class="s-dot lit">🔥</div><div class="s-dot lit">🔥</div>
+                  </div>
+                  <div style="font-size:11px;color:var(--text2);margin-top:6px">Keep it up! 3 more days = badge 🏅</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── PAGE: WATCHLIST ── -->
+        <div id="page-watchlist" class="page-inner">
+          <div class="ph">
+            <div>
+              <div class="ph-title">My Watchlist</div>
+              <div class="ph-sub">5 stocks tracked · Click to trade</div>
+            </div>
+            <button onclick="showToastMsg('Stock added to watchlist!','⭐')" style="background:var(--accent);color:white;border:none;padding:9px 16px;border-radius:var(--r-sm);font-size:13px;font-weight:700;cursor:pointer;font-family:'Inter',sans-serif">+ Add Stock</button>
+          </div>
+          <div class="pills">
+            <span class="pill active" onclick="filterPills(this)">All</span>
+            <span class="pill" onclick="filterPills(this)">Stocks</span>
+            <span class="pill" onclick="filterPills(this)">ETFs</span>
+            <span class="pill" onclick="filterPills(this)">Crypto</span>
+          </div>
+          <div class="c" style="padding:0;overflow:hidden">
+            <div class="wl-item" onclick="goTrade('AAPL')">
+              <div class="wl-logo" style="background:#1a1a1a;font-size:18px">🍎</div>
+              <div style="flex:1"><div class="wl-name">AAPL</div><div class="wl-full">Apple Inc.</div></div>
+              <svg class="wl-spark" width="64" height="28" viewBox="0 0 64 28"><polyline points="0,22 10,17 22,18 34,11 44,12 54,6 64,4" fill="none" stroke="#00D97E" stroke-width="2"/></svg>
+              <div class="wl-right"><div class="wl-price">$183.42</div><div class="wl-chg up">▲ +1.35%</div></div>
+            </div>
+            <div class="wl-item" onclick="goTrade('MSFT')">
+              <div class="wl-logo" style="background:#0078D4;color:white;font-size:14px;font-weight:800">M</div>
+              <div style="flex:1"><div class="wl-name">MSFT</div><div class="wl-full">Microsoft</div></div>
+              <svg class="wl-spark" width="64" height="28" viewBox="0 0 64 28"><polyline points="0,20 10,15 22,13 34,9 44,10 54,6 64,5" fill="none" stroke="#00D97E" stroke-width="2"/></svg>
+              <div class="wl-right"><div class="wl-price">$415.30</div><div class="wl-chg up">▲ +0.89%</div></div>
+            </div>
+            <div class="wl-item" onclick="goTrade('GOOGL')">
+              <div class="wl-logo" style="background:#FBBC04;color:#000;font-size:14px;font-weight:800">G</div>
+              <div style="flex:1"><div class="wl-name">GOOGL</div><div class="wl-full">Alphabet Inc.</div></div>
+              <svg class="wl-spark" width="64" height="28" viewBox="0 0 64 28"><polyline points="0,6 10,9 22,11 34,15 44,13 54,17 64,20" fill="none" stroke="#FF4D6A" stroke-width="2"/></svg>
+              <div class="wl-right"><div class="wl-price">$156.21</div><div class="wl-chg down">▼ -0.42%</div></div>
+            </div>
+            <div class="wl-item" onclick="goTrade('AMZN')">
+              <div class="wl-logo" style="background:#FF9900;color:#000;font-size:14px;font-weight:800">A</div>
+              <div style="flex:1"><div class="wl-name">AMZN</div><div class="wl-full">Amazon.com</div></div>
+              <svg class="wl-spark" width="64" height="28" viewBox="0 0 64 28"><polyline points="0,22 10,18 22,15 34,11 44,8 54,6 64,4" fill="none" stroke="#00D97E" stroke-width="2"/></svg>
+              <div class="wl-right"><div class="wl-price">$178.65</div><div class="wl-chg up">▲ +1.12%</div></div>
+            </div>
+            <div class="wl-item" onclick="goTrade('TSLA')">
+              <div class="wl-logo" style="background:#CC0000;color:white;font-size:14px;font-weight:800">T</div>
+              <div style="flex:1"><div class="wl-name">TSLA</div><div class="wl-full">Tesla, Inc.</div></div>
+              <svg class="wl-spark" width="64" height="28" viewBox="0 0 64 28"><polyline points="0,4 10,7 22,10 34,15 44,17 54,20 64,22" fill="none" stroke="#FF4D6A" stroke-width="2"/></svg>
+              <div class="wl-right"><div class="wl-price">$173.20</div><div class="wl-chg down">▼ -1.05%</div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── PAGE: TRADE ── -->
+        <div id="page-trade" class="page-inner">
+          <div class="ph">
+            <div>
+              <div class="ph-title" id="trade-ph">Trade</div>
+              <div class="ph-sub">Virtual money · No real risk</div>
+            </div>
+            <div class="pills" style="margin:0">
+              <span class="pill" onclick="goTrade('AAPL')">AAPL</span>
+              <span class="pill" onclick="goTrade('MSFT')">MSFT</span>
+              <span class="pill" onclick="goTrade('GOOGL')">GOOGL</span>
+              <span class="pill" onclick="goTrade('AMZN')">AMZN</span>
+              <span class="pill" onclick="goTrade('TSLA')">TSLA</span>
+            </div>
+          </div>
+          <div class="trade-wrap">
+            <div>
+              <div class="stock-header">
+                <div class="sh-logo" id="sh-logo" style="background:#1a1a1a;font-size:20px">🍎</div>
+                <div>
+                  <div class="sh-sym" id="sh-sym">AAPL</div>
+                  <div class="sh-name">Apple Inc. · NASDAQ</div>
+                </div>
+                <div class="sh-price up" id="sh-price">$183.42</div>
+                <div class="sh-chg up" id="sh-chg">▲ +1.35%</div>
+              </div>
+              <div class="c" style="margin-bottom:14px">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+                  <div class="section-label" style="margin:0">Price Chart</div>
+                  <div class="pills" style="margin:0">
+                    <span class="pill active" onclick="updateRange(this,'1D')">1D</span>
+                    <span class="pill" onclick="updateRange(this,'1W')">1W</span>
+                    <span class="pill" onclick="updateRange(this,'1M')">1M</span>
+                    <span class="pill" onclick="updateRange(this,'3M')">3M</span>
+                  </div>
+                </div>
+                <div style="position:relative;height:220px"><canvas id="tradeChart" role="img" aria-label="Price chart">Stock price chart.</canvas></div>
+              </div>
+              <div class="c">
+                <div class="section-label">Stock Info</div>
+                <div style="font-size:13px;color:var(--text2);line-height:1.7;margin-bottom:12px" id="stock-desc">Apple Inc. designs, manufactures, and markets smartphones, personal computers, tablets, wearables, and accessories worldwide. One of the most valuable companies with market cap exceeding $2.8 trillion.</div>
+                <div class="stat-row">
+                  <div class="stat-mini"><div class="sm-l">Market Cap</div><div class="sm-v" id="s-mcap">$2.81T</div></div>
+                  <div class="stat-mini"><div class="sm-l">P/E Ratio</div><div class="sm-v" id="s-pe">28.4x</div></div>
+                  <div class="stat-mini"><div class="sm-l">52W High</div><div class="sm-v" id="s-high">$199</div></div>
+                </div>
+              </div>
+            </div>
+            <div>
+              <div class="order-panel">
+                <div style="font-size:16px;font-weight:800;margin-bottom:14px;color:var(--text)">Place Order</div>
+                <div class="order-tabs">
+                  <div class="otab buy active" id="otab-buy" onclick="setOType('buy')">Buy</div>
+                  <div class="otab sell" id="otab-sell" onclick="setOType('sell')">Sell</div>
+                </div>
+                <div class="igrp">
+                  <label class="ilabel">Order Type</label>
+                  <select class="tinput" id="otype">
+                    <option>Market Order</option>
+                    <option>Limit Order</option>
+                    <option>Stop Loss</option>
+                    <option>Stop Limit</option>
+                  </select>
+                </div>
+                <div class="igrp">
+                  <label class="ilabel">Amount (USD $)</label>
+                  <input type="number" class="tinput" id="oamt" value="1000" oninput="calcOrder()" min="0">
+                </div>
+                <div class="order-summary">
+                  <div class="or"><span class="or-l">Market price</span><span class="or-v" id="or-mkt">$183.42</span></div>
+                  <div class="or"><span class="or-l">Est. shares</span><span class="or-v" id="or-shares">~ 5.45</span></div>
+                  <div class="or"><span class="or-l">Estimated total</span><span class="or-v" id="or-total">$1,000.00</span></div>
+                  <div style="border-top:1px solid var(--border);margin-top:6px;padding-top:6px">
+                    <div class="or"><span class="or-l">Buying power left</span><span class="or-v" id="or-bp-left" style="color:var(--green)">$9,000.00</span></div>
+                  </div>
+                </div>
+                <button class="btn-trade btn-buy" id="btn-place" onclick="openOrderModal()">Review Buy Order →</button>
+                <div style="font-size:11px;color:var(--text3);text-align:center;margin-top:6px">Paper trading only · No real money</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── PAGE: PORTFOLIO ── -->
+        <div id="page-portfolio" class="page-inner">
+          <div class="ph"><div class="ph-title">Portfolio</div></div>
+          <div class="hero">
+            <div class="hero-label">Total Value</div>
+            <div class="hero-val">$25,680.40</div>
+            <div class="hero-delta up">▲ 2.45% Today · +$614.20</div>
+            <div class="hero-grid">
+              <div class="hero-stat"><div class="hero-stat-l">Total Return</div><div class="hero-stat-v up">+$1,680.40</div></div>
+              <div class="hero-stat"><div class="hero-stat-l">Return %</div><div class="hero-stat-v up">+7.02%</div></div>
+            </div>
+          </div>
+          <div class="g2b" style="margin-bottom:14px">
+            <div class="c">
+              <div class="section-label">Return Over Time</div>
+              <div class="ch-sm"><canvas id="portChart" role="img" aria-label="Portfolio return over time">Return chart.</canvas></div>
+            </div>
+            <div class="c">
+              <div class="section-label">Sector Breakdown</div>
+              <div class="ch-sm"><canvas id="sectorChart" role="img" aria-label="Sector allocation">Sector breakdown.</canvas></div>
+            </div>
+          </div>
+          <div class="c" style="padding:0;overflow:hidden">
+            <table class="ht">
+              <thead>
+                <tr>
+                  <th>Stock</th><th>Shares</th><th>Avg Cost</th><th>Current</th><th>Value</th><th>Today</th><th>Total Return</th><th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><div style="font-family:'Inter',sans-serif"><div class="ht-sym">AAPL</div><div class="ht-name">Apple Inc.</div></div></td>
+                  <td>36.72</td><td>$163.40</td><td>$183.42</td><td style="font-weight:700;color:var(--text)">$6,732.20</td>
+                  <td class="up">+1.35%</td><td class="up">+$735.14</td>
+                  <td><button class="btn-outline-sm" onclick="goTrade('AAPL')">Trade</button></td>
+                </tr>
+                <tr>
+                  <td><div class="ht-sym">MSFT</div><div class="ht-name">Microsoft</div></td>
+                  <td>14.41</td><td>$380.20</td><td>$415.30</td><td style="font-weight:700;color:var(--text)">$5,987.50</td>
+                  <td class="up">+0.89%</td><td class="up">+$505.67</td>
+                  <td><button class="btn-outline-sm" onclick="goTrade('MSFT')">Trade</button></td>
+                </tr>
+                <tr>
+                  <td><div class="ht-sym">AMZN</div><div class="ht-name">Amazon.com</div></td>
+                  <td>23.60</td><td>$156.80</td><td>$178.65</td><td style="font-weight:700;color:var(--text)">$4,215.70</td>
+                  <td class="up">+1.12%</td><td class="up">+$515.74</td>
+                  <td><button class="btn-outline-sm" onclick="goTrade('AMZN')">Trade</button></td>
+                </tr>
+                <tr>
+                  <td><div class="ht-sym">GOOGL</div><div class="ht-name">Alphabet Inc.</div></td>
+                  <td>24.46</td><td>$162.30</td><td>$156.21</td><td style="font-weight:700;color:var(--text)">$3,821.40</td>
+                  <td class="down">-0.42%</td><td class="down">-$148.94</td>
+                  <td><button class="btn-outline-sm" onclick="goTrade('GOOGL')">Trade</button></td>
+                </tr>
+                <tr>
+                  <td><div class="ht-sym">TSLA</div><div class="ht-name">Tesla, Inc.</div></td>
+                  <td>16.87</td><td>$189.10</td><td>$173.20</td><td style="font-weight:700;color:var(--text)">$2,923.60</td>
+                  <td class="down">-1.05%</td><td class="down">-$268.21</td>
+                  <td><button class="btn-outline-sm" onclick="goTrade('TSLA')">Trade</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- ── PAGE: LEARN ── -->
+        <div id="page-learn" class="page-inner">
+          <div class="ph">
+            <div><div class="ph-title">Learn</div><div class="ph-sub">Master investing fundamentals</div></div>
+            <div class="xp-pill" style="font-size:13px;padding:6px 14px">🔥 250 XP Earned</div>
+          </div>
+          <div class="pills">
+            <span class="pill active" onclick="filterPills(this)">Lessons</span>
+            <span class="pill" onclick="filterPills(this)">Quizzes</span>
+            <span class="pill" onclick="filterPills(this)">Glossary</span>
+          </div>
+          <div class="c" style="padding:0;overflow:hidden">
+            <div class="lesson" onclick="showLesson(1)">
+              <div class="lesson-icon">📊</div>
+              <div style="flex:1">
+                <div class="lesson-title">1. What is the Stock Market?</div>
+                <div class="lesson-sub">Understand how markets work</div>
+                <div class="l-bar"><div class="l-fill" style="width:100%"></div></div>
+              </div>
+              <div class="l-status"><div class="check-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></div></div>
+            </div>
+            <div class="lesson" onclick="showLesson(2)">
+              <div class="lesson-icon">⭐</div>
+              <div style="flex:1">
+                <div class="lesson-title">2. Stocks vs. ETFs</div>
+                <div class="lesson-sub">Key differences explained</div>
+                <div class="l-bar"><div class="l-fill" style="width:100%"></div></div>
+              </div>
+              <div class="l-status"><div class="check-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></div></div>
+            </div>
+            <div class="lesson" onclick="showLesson(3)">
+              <div class="lesson-icon">📈</div>
+              <div style="flex:1">
+                <div class="lesson-title">3. How to Read a Stock Chart</div>
+                <div class="lesson-sub">Candlesticks, trends, volume</div>
+                <div class="l-bar"><div class="l-fill" style="width:60%"></div></div>
+                <div style="font-size:10px;color:var(--text2);margin-top:3px">60% complete</div>
+              </div>
+              <div class="l-status"><button style="background:var(--accent);color:white;border:none;padding:6px 12px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;font-family:'Inter',sans-serif">Continue</button></div>
+            </div>
+            <div class="lesson" style="opacity:.45">
+              <div class="lesson-icon">📉</div>
+              <div style="flex:1">
+                <div class="lesson-title">4. Risk &amp; Return</div>
+                <div class="lesson-sub">Managing investment risk</div>
+              </div>
+              <div class="l-status"><div class="lock-icon"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#555" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></div></div>
+            </div>
+            <div class="lesson" style="opacity:.45">
+              <div class="lesson-icon">🥧</div>
+              <div style="flex:1">
+                <div class="lesson-title">5. Diversification</div>
+                <div class="lesson-sub">Don't put all eggs in one basket</div>
+              </div>
+              <div class="l-status"><div class="lock-icon"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#555" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── PAGE: CHALLENGES ── -->
+        <div id="page-challenges" class="page-inner">
+          <div class="ph">
+            <div><div class="ph-title">Challenges</div><div class="ph-sub">Complete tasks to earn XP &amp; badges</div></div>
+          </div>
+          <div class="pills">
+            <span class="pill active" onclick="filterPills(this)">Daily</span>
+            <span class="pill" onclick="filterPills(this)">Weekly</span>
+            <span class="pill" onclick="filterPills(this)">Badges</span>
+          </div>
+          <div class="chal">
+            <div class="chal-header">
+              <div><div class="chal-title">Daily: Technology sector trade</div><div class="chal-desc">Buy a stock from the Technology sector today</div></div>
+              <span class="chal-timer">⏱ 10h 24m</span>
+            </div>
+            <div class="chal-bar"><div class="chal-fill" style="width:0%"></div></div>
+            <div class="chal-foot"><span class="chal-prog">0 / 1 completed</span><span class="xp-pill">XP 50</span></div>
+          </div>
+          <div class="chal">
+            <div class="chal-header">
+              <div><div class="chal-title">Daily: Read a lesson</div><div class="chal-desc">Complete at least 1 lesson module today</div></div>
+              <span class="chal-timer">⏱ 10h 24m</span>
+            </div>
+            <div class="chal-bar"><div class="chal-fill" style="width:100%"></div></div>
+            <div class="chal-foot"><span class="chal-prog">1 / 1 ✓</span><span class="xp-pill">XP 30</span></div>
+          </div>
+          <div class="chal">
+            <div class="chal-header">
+              <div><div class="chal-title">Weekly: Profitable streak</div><div class="chal-desc">Make 3 profitable trades this week</div></div>
+              <span class="chal-timer">⏱ 2d 10h</span>
+            </div>
+            <div class="chal-bar"><div class="chal-fill" style="width:33%"></div></div>
+            <div class="chal-foot"><span class="chal-prog">1 / 3 trades</span><span class="xp-pill">XP 150</span></div>
+          </div>
+          <div class="chal">
+            <div class="chal-header">
+              <div><div class="chal-title">Weekly: Diversify portfolio</div><div class="chal-desc">Hold stocks from 4 different sectors</div></div>
+              <span class="chal-timer">⏱ 2d 10h</span>
+            </div>
+            <div class="chal-bar"><div class="chal-fill" style="width:75%"></div></div>
+            <div class="chal-foot"><span class="chal-prog">3 / 4 sectors</span><span class="xp-pill">XP 100</span></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin:20px 0 12px">
+            <div class="section-label" style="margin:0">Badges Earned</div>
+            <span style="font-size:13px;color:var(--accent);cursor:pointer;font-weight:600">View All →</span>
+          </div>
+          <div class="badge-grid">
+            <div class="badge-card" onclick="showToastMsg('First Trade badge earned!','🏆')"><div class="badge-icon">🏆</div><div class="badge-name">First Trade</div><div class="badge-desc">Placed first order</div></div>
+            <div class="badge-card" onclick="showToastMsg('Streak 7 badge earned!','🔥')"><div class="badge-icon">🔥</div><div class="badge-name">Streak 7</div><div class="badge-desc">7 days active</div></div>
+            <div class="badge-card" onclick="showToastMsg('Smart Learner badge earned!','🎓')"><div class="badge-icon">🎓</div><div class="badge-name">Smart Learner</div><div class="badge-desc">Completed 2 lessons</div></div>
+            <div class="badge-card locked"><div class="badge-icon">💎</div><div class="badge-name">Diamond Hands</div><div class="badge-desc">Hold 30 days</div></div>
+            <div class="badge-card locked"><div class="badge-icon">📊</div><div class="badge-name">Analyst</div><div class="badge-desc">All lessons done</div></div>
+            <div class="badge-card locked"><div class="badge-icon">🦁</div><div class="badge-name">Bull Rider</div><div class="badge-desc">10 profitable trades</div></div>
+          </div>
+        </div>
+
+        <!-- ── PAGE: PROFILE ── -->
+        <div id="page-profile" class="page-inner">
+          <div class="ph">
+            <div><div class="ph-title">Profile</div><div class="ph-sub">Your trading journey</div></div>
+            <button onclick="showToastMsg('Settings saved!','⚙️')" style="background:transparent;border:1.5px solid var(--border2);color:var(--text2);padding:8px 14px;border-radius:var(--r-sm);font-size:13px;font-weight:600;cursor:pointer;font-family:'Inter',sans-serif">⚙️ Settings</button>
+          </div>
+          <div class="profile-hero">
+            <div class="profile-avatar-lg" id="prof-av">AX</div>
+            <div style="flex:1">
+              <div class="profile-name" id="prof-name">Alex</div>
+              <div class="profile-title">Beginner Investor</div>
+              <div class="level-row"><span style="color:var(--text2);font-size:11px">XP 750 / 1,500</span><span style="color:var(--accent);font-size:12px;font-weight:700">Lv. 4</span></div>
+              <div class="lv-bar"><div class="lv-fill"></div></div>
+            </div>
+            <div style="text-align:right">
+              <div class="xp-pill" style="margin-bottom:6px">750 XP</div>
+              <div style="font-size:11px;color:var(--text2)">Days Active: 14</div>
+            </div>
+          </div>
+          <div class="stat-grid">
+            <div class="stat-box"><div class="sb-val">14</div><div class="sb-lbl">Days Active</div></div>
+            <div class="stat-box"><div class="sb-val">23</div><div class="sb-lbl">Total Trades</div></div>
+            <div class="stat-box"><div class="sb-val up">65%</div><div class="sb-lbl">Win Rate</div></div>
+            <div class="stat-box"><div class="sb-val up">+4.12%</div><div class="sb-lbl">Best Day</div></div>
+          </div>
+          <div class="g2b">
+            <div class="c">
+              <div class="section-label">Achievements</div>
+              <div class="badge-grid" style="grid-template-columns:repeat(3,1fr)">
+                <div class="badge-card"><div class="badge-icon">🏆</div><div class="badge-name">First Trade</div></div>
+                <div class="badge-card"><div class="badge-icon">🔥</div><div class="badge-name">Streak 7</div></div>
+                <div class="badge-card"><div class="badge-icon">🎓</div><div class="badge-name">Learner</div></div>
+              </div>
+            </div>
+            <div class="c">
+              <div class="section-label">Settings</div>
+              <div class="setting-row"><span class="setting-label">Notifications</span><div class="toggle" id="t-notif" onclick="toggleSetting('t-notif')"><div class="toggle-thumb"></div></div></div>
+              <div class="setting-row"><span class="setting-label">Price Alerts</span><div class="toggle" id="t-alerts" onclick="toggleSetting('t-alerts')"><div class="toggle-thumb"></div></div></div>
+              <div class="setting-row"><span class="setting-label">Daily Digest Email</span><div class="toggle off" id="t-email" onclick="toggleSetting('t-email')"><div class="toggle-thumb"></div></div></div>
+              <div class="setting-row">
+                <span class="setting-label">Reset Portfolio</span>
+                <button onclick="confirmReset()" style="background:var(--red-dim);border:1px solid rgba(255,77,106,.3);color:var(--red);padding:7px 14px;border-radius:var(--r-sm);font-size:12px;font-weight:700;cursor:pointer;font-family:'Inter',sans-serif">Reset</button>
+              </div>
+              <div class="setting-row">
+                <span class="setting-label">Sign Out</span>
+                <button onclick="doLogout()" style="background:transparent;border:1.5px solid var(--border2);color:var(--text2);padding:7px 14px;border-radius:var(--r-sm);font-size:12px;font-weight:700;cursor:pointer;font-family:'Inter',sans-serif">Sign Out</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </main>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ MODAL: Order Confirm ══════ -->
+<div class="modal-backdrop" id="order-modal">
+  <div class="modal">
+    <div class="modal-title" id="modal-title">Confirm Buy Order</div>
+    <div class="modal-body" id="modal-body">You are buying <strong id="m-shares">5.45 shares</strong> of <strong id="m-sym">AAPL</strong> for <strong id="m-total">$1,000.00</strong> using virtual cash.</div>
+    <div class="modal-btns">
+      <button class="modal-cancel" onclick="closeModal()">Cancel</button>
+      <button id="modal-confirm-btn" class="modal-confirm-buy" onclick="confirmOrder()">Confirm Buy</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ MODAL: Lesson ══════ -->
+<div class="modal-backdrop" id="lesson-modal">
+  <div class="modal" style="max-width:480px;text-align:left">
+    <div class="modal-title" id="lesson-modal-title">Lesson</div>
+    <div class="modal-body" id="lesson-modal-body" style="text-align:left"></div>
+    <div class="modal-btns">
+      <button class="modal-cancel" onclick="closeLessonModal()">Close</button>
+      <button style="flex:1;padding:12px;border-radius:var(--r-sm);font-size:14px;font-weight:700;cursor:pointer;font-family:'Inter',sans-serif;border:none;background:var(--accent);color:white" onclick="closeLessonModal();showToastMsg('XP +25 earned! 🎉','🎓')">Mark Complete ✓</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"><span class="t-icon" id="t-icon">✅</span><span id="t-msg">Order placed!</span></div>
+
+<script>
+const STOCKS={
+  AAPL:{sym:'AAPL',name:'Apple Inc.',ex:'NASDAQ',price:183.42,chg:'+1.35%',up:true,logo:'🍎',logoBg:'#1a1a1a',mcap:'$2.81T',pe:'28.4x',high:'$199',desc:'Apple Inc. designs, manufactures, and markets smartphones, personal computers, tablets, wearables, and accessories worldwide. One of the most valuable companies with a market cap exceeding $2.8 trillion.'},
+  MSFT:{sym:'MSFT',name:'Microsoft',ex:'NASDAQ',price:415.30,chg:'+0.89%',up:true,logo:'M',logoBg:'#0078D4',mcap:'$3.09T',pe:'35.2x',high:'$430',desc:'Microsoft Corporation develops, licenses, and supports software, services, devices, and solutions worldwide. It leads in cloud computing via Azure and enterprise software.'},
+  GOOGL:{sym:'GOOGL',name:'Alphabet Inc.',ex:'NASDAQ',price:156.21,chg:'-0.42%',up:false,logo:'G',logoBg:'#FBBC04',mcap:'$1.95T',pe:'24.1x',high:'$175',desc:'Alphabet Inc. is the parent company of Google, providing internet services including Search, YouTube, Cloud, and advertising technology globally.'},
+  AMZN:{sym:'AMZN',name:'Amazon.com',ex:'NASDAQ',price:178.65,chg:'+1.12%',up:true,logo:'A',logoBg:'#FF9900',mcap:'$1.87T',pe:'42.8x',high:'$191',desc:'Amazon.com, Inc. engages in the retail sale of consumer products and subscriptions, plus AWS cloud services, making it a global leader in e-commerce and cloud computing.'},
+  TSLA:{sym:'TSLA',name:'Tesla, Inc.',ex:'NASDAQ',price:173.20,chg:'-1.05%',up:false,logo:'T',logoBg:'#CC0000',mcap:'$554B',pe:'48.2x',high:'$265',desc:'Tesla, Inc. designs, develops, manufactures, and sells electric vehicles, energy generation and storage systems, and offers related services globally.'}
+};
+
+let currentSym='AAPL';
+let orderMode='buy';
+let buyingPower=10000;
+let tradeChartInst=null;
+let homeChartInst=null;
+let allocChartInst=null;
+let portChartInst=null;
+let sectorChartInst=null;
+let obSlide=1;
+
+// ── NAVIGATION ──
+function goTo(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function showPage(id){
+  document.querySelectorAll('.page-inner').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  const nav=document.getElementById('nav-'+id);
+  if(nav)nav.classList.add('active');
+  if(id==='home'){initHomeCharts();}
+  if(id==='trade'){initTradeChart();}
+  if(id==='portfolio'){initPortCharts();}
+}
+
+// ── ONBOARDING ──
+function nextSlide(){
+  document.getElementById('ob-s'+obSlide).classList.remove('active');
+  obSlide++;
+  if(obSlide>3){goTo('screen-login');return;}
+  document.getElementById('ob-s'+obSlide).classList.add('active');
+}
+
+// ── LOGIN ──
+function doLogin(){
+  const email=document.getElementById('login-email').value;
+  const pass=document.getElementById('login-pass').value;
+  if(!email||!pass){showToastMsg('Please enter email and password','⚠️');return;}
+  const name=email.split('@')[0];
+  const displayName=name.charAt(0).toUpperCase()+name.slice(1);
+  setUserName(displayName);
+  goTo('screen-app');
+  showPage('home');
+  setTimeout(()=>showToastMsg('Welcome back, '+displayName+'! 🚀','✅'),400);
+}
+
+function demoLogin(){
+  setUserName('Alex');
+  goTo('screen-app');
+  showPage('home');
+  setTimeout(()=>showToastMsg('Demo account loaded! Welcome, Alex 🚀','⚡'),400);
+}
+
+function setUserName(name){
+  document.getElementById('sb-name').textContent=name;
+  document.getElementById('dash-name').textContent=name;
+  document.getElementById('prof-name').textContent=name;
+  document.getElementById('sb-avatar').textContent=name.slice(0,2).toUpperCase();
+  document.getElementById('prof-av').textContent=name.slice(0,2).toUpperCase();
+}
+
+function doLogout(){
+  goTo('screen-onboard');
+  obSlide=1;
+  document.querySelectorAll('.onboard-slide').forEach(s=>s.classList.remove('active'));
+  document.getElementById('ob-s1').classList.add('active');
+}
+
+// ── TRADE ──
+function goTrade(sym){
+  currentSym=sym;
+  showPage('trade');
+  const s=STOCKS[sym];
+  document.getElementById('trade-ph').textContent='Trade — '+sym;
+  document.getElementById('sh-logo').textContent=s.logo;
+  document.getElementById('sh-logo').style.background=s.logoBg;
+  document.getElementById('sh-sym').textContent=sym;
+  document.getElementById('sh-price').textContent='$'+s.price.toFixed(2);
+  document.getElementById('sh-price').className='sh-price '+(s.up?'up':'down');
+  document.getElementById('sh-chg').textContent=(s.up?'▲ +':'▼ ')+s.chg;
+  document.getElementById('sh-chg').className='sh-chg '+(s.up?'up':'down');
+  document.getElementById('stock-desc').textContent=s.desc;
+  document.getElementById('s-mcap').textContent=s.mcap;
+  document.getElementById('s-pe').textContent=s.pe;
+  document.getElementById('s-high').textContent=s.high;
+  document.getElementById('or-mkt').textContent='$'+s.price.toFixed(2);
+  calcOrder();
+  if(tradeChartInst){tradeChartInst.destroy();tradeChartInst=null;}
+  initTradeChart();
+  document.querySelectorAll('#page-trade .pills .pill').forEach(p=>{
+    p.classList.toggle('active',p.textContent===sym);
+  });
+}
+
+function setOType(t){
+  orderMode=t;
+  document.getElementById('otab-buy').classList.toggle('active',t==='buy');
+  document.getElementById('otab-sell').classList.toggle('active',t==='sell');
+  const btn=document.getElementById('btn-place');
+  if(t==='buy'){btn.className='btn-trade btn-buy';btn.textContent='Review Buy Order →';}
+  else{btn.className='btn-trade btn-sell';btn.textContent='Review Sell Order →';}
+  calcOrder();
+}
+
+function calcOrder(){
+  const amt=parseFloat(document.getElementById('oamt').value)||0;
+  const price=STOCKS[currentSym].price;
+  const shares=(amt/price);
+  document.getElementById('or-shares').textContent='~ '+shares.toFixed(2);
+  document.getElementById('or-total').textContent='$'+amt.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const left=orderMode==='buy'?(buyingPower-amt):buyingPower+amt;
+  document.getElementById('or-bp-left').textContent='$'+Math.max(0,left).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  document.getElementById('or-bp-left').className='or-v '+(left>=0?'up':'down');
+}
+
+function openOrderModal(){
+  const amt=parseFloat(document.getElementById('oamt').value)||0;
+  const price=STOCKS[currentSym].price;
+  const shares=(amt/price).toFixed(2);
+  document.getElementById('modal-title').textContent='Confirm '+(orderMode==='buy'?'Buy':'Sell')+' Order';
+  document.getElementById('m-shares').textContent=shares+' shares';
+  document.getElementById('m-sym').textContent=currentSym;
+  document.getElementById('m-total').textContent='$'+amt.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const cb=document.getElementById('modal-confirm-btn');
+  if(orderMode==='buy'){cb.className='modal-confirm-buy';cb.textContent='Confirm Buy';}
+  else{cb.className='modal-confirm-sell';cb.textContent='Confirm Sell';}
+  document.getElementById('order-modal').classList.add('show');
+}
+
+function closeModal(){document.getElementById('order-modal').classList.remove('show');}
+
+function confirmOrder(){
+  const amt=parseFloat(document.getElementById('oamt').value)||0;
+  if(orderMode==='buy'){
+    if(amt>buyingPower){showToastMsg('Insufficient buying power!','⚠️');closeModal();return;}
+    buyingPower-=amt;
+  } else {
+    buyingPower+=amt;
+  }
+  document.getElementById('sb-bp').textContent='$'+buyingPower.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  document.getElementById('hero-bp').textContent='$'+buyingPower.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  closeModal();
+  const shares=(amt/STOCKS[currentSym].price).toFixed(2);
+  showToastMsg((orderMode==='buy'?'Bought ':'Sold ')+shares+' shares of '+currentSym+'! 🎉','✅');
+  calcOrder();
+}
+
+// ── FILTERS ──
+function filterPills(el){
+  el.closest('.pills').querySelectorAll('.pill').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+}
+
+// ── RANGE SWITCHER ──
+function updateRange(el,r){
+  el.closest('.pills').querySelectorAll('.pill').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+  if(tradeChartInst){tradeChartInst.destroy();tradeChartInst=null;}
+  initTradeChart(r);
+}
+
+// ── TOGGLES ──
+function toggleSetting(id){
+  const el=document.getElementById(id);
+  el.classList.toggle('off');
+  showToastMsg('Setting updated','⚙️');
+}
+
+// ── RESET ──
+function confirmReset(){
+  if(confirm('Reset your portfolio to $10,000? All holdings will be cleared.')){
+    buyingPower=10000;
+    document.getElementById('sb-bp').textContent='$10,000.00';
+    document.getElementById('hero-bp').textContent='$10,000.00';
+    showToastMsg('Portfolio reset to $10,000!','🔄');
+  }
+}
+
+// ── LESSON MODAL ──
+const lessons=[
+  {t:'What is the Stock Market?',b:'The stock market is a marketplace where buyers and sellers trade shares of publicly listed companies. Companies list their shares via IPOs to raise capital, while investors buy shares hoping for price appreciation or dividends.\n\nKey concepts: Shares represent ownership. Stock exchanges (NYSE, NASDAQ) facilitate trading. Market cap = share price × total shares. Bull market = rising, Bear market = falling.'},
+  {t:'Stocks vs. ETFs',b:'A Stock represents ownership in one company. An ETF (Exchange Traded Fund) holds a basket of stocks, bonds, or other assets and trades on an exchange like a single stock.\n\nStocks offer higher potential returns but more risk. ETFs offer built-in diversification, lower risk, and are great for beginners. Examples: SPY tracks S&P 500, QQQ tracks Nasdaq-100.'},
+  {t:'How to Read a Stock Chart',b:'Stock charts show price history. Key elements:\n\n• Candlesticks: Each candle shows open, high, low, close price for a period. Green = price rose, Red = price fell.\n• Volume bars: Show how many shares were traded.\n• Moving averages: Smooth out price action to show trends.\n• Support & Resistance: Price levels where stocks tend to bounce or reverse.'}
+];
+
+function showLesson(n){
+  const l=lessons[n-1];
+  if(!l)return;
+  document.getElementById('lesson-modal-title').textContent='📖 Lesson '+n+': '+l.t;
+  document.getElementById('lesson-modal-body').innerHTML=l.b.replace(/\n/g,'<br>');
+  document.getElementById('lesson-modal').classList.add('show');
+}
+function closeLessonModal(){document.getElementById('lesson-modal').classList.remove('show');}
+
+// ── TOAST ──
+let toastTimer;
+function showToastMsg(msg,icon='✅'){
+  clearTimeout(toastTimer);
+  document.getElementById('t-msg').textContent=msg;
+  document.getElementById('t-icon').textContent=icon+' ';
+  const t=document.getElementById('toast');
+  t.classList.add('show');
+  toastTimer=setTimeout(()=>t.classList.remove('show'),3000);
+}
+
+// ── CHART HELPERS ──
+function randData(base,n,vol){
+  const d=[];let v=base;
+  for(let i=0;i<n;i++){v+=((Math.random()-.45)*vol);d.push(parseFloat(Math.max(v,base*.7).toFixed(2)));}
+  return d;
+}
+
+const chartDefaults={
+  responsive:true,
+  maintainAspectRatio:false,
+  plugins:{legend:{display:false}},
+};
+
+// Home charts
+function initHomeCharts(){
+  if(homeChartInst)homeChartInst.destroy();
+  if(allocChartInst)allocChartInst.destroy();
+  const hc=document.getElementById('homeChart');
+  if(hc){
+    homeChartInst=new Chart(hc,{
+      type:'line',
+      data:{
+        labels:['Apr 15','Apr 16','Apr 17','Apr 18','Apr 19','Apr 20','Apr 21'],
+        datasets:[{data:[24012,24380,23980,24820,25100,25066,25680],borderColor:'#6C63FF',backgroundColor:'rgba(108,99,255,0.08)',borderWidth:2.5,pointRadius:3,pointBackgroundColor:'#6C63FF',fill:true,tension:.4}]
+      },
+      options:{...chartDefaults,scales:{x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#4A5568',font:{size:10}}},y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#4A5568',font:{size:10},callback:v=>'$'+(v/1000).toFixed(0)+'k'}}},animation:{duration:800}}
+    });
+  }
+  const ac=document.getElementById('allocChart');
+  if(ac){
+    allocChartInst=new Chart(ac,{
+      type:'doughnut',
+      data:{labels:['AAPL','MSFT','AMZN','GOOGL','TSLA','Cash'],datasets:[{data:[26,23,16,15,11,9],backgroundColor:['#6C63FF','#06B6D4','#F59E0B','#EC4899','#FF4D6A','#4A5568'],borderWidth:0,hoverOffset:5}]},
+      options:{...chartDefaults,cutout:'65%',plugins:{legend:{display:true,position:'right',labels:{color:'#8892A4',font:{size:10},padding:8,boxWidth:8}}},animation:{duration:800}}
+    });
+  }
+}
+
+// Trade chart
+function initTradeChart(range){
+  if(tradeChartInst){tradeChartInst.destroy();tradeChartInst=null;}
+  const ctx=document.getElementById('tradeChart');
+  if(!ctx)return;
+  const s=STOCKS[currentSym];
+  const color=s.up?'#00D97E':'#FF4D6A';
+  const bgColor=s.up?'rgba(0,217,126,0.06)':'rgba(255,77,106,0.06)';
+  let labels,data;
+  if(!range||range==='1D'){
+    labels=['9:30','10:00','10:30','11:00','11:30','12:00','12:30','13:00','13:30','14:00','14:30','15:00','15:30','16:00'];
+    data=randData(s.price-2,14,1.5);
+  } else if(range==='1W'){
+    labels=['Mon','Tue','Wed','Thu','Fri'];
+    data=randData(s.price-8,5,3);
+  } else if(range==='1M'){
+    labels=Array.from({length:22},(_,i)=>`${i+1}`);
+    data=randData(s.price-18,22,4);
+  } else {
+    labels=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].slice(0,10);
+    data=randData(s.price-35,10,9);
+  }
+  data[data.length-1]=s.price;
+  tradeChartInst=new Chart(ctx,{
+    type:'line',
+    data:{labels,datasets:[{data,borderColor:color,backgroundColor:bgColor,borderWidth:2,pointRadius:0,fill:true,tension:.35}]},
+    options:{...chartDefaults,interaction:{mode:'index',intersect:false},scales:{x:{grid:{color:'rgba(255,255,255,0.03)'},ticks:{color:'#4A5568',font:{size:10},autoSkip:true,maxTicksLimit:6}},y:{grid:{color:'rgba(255,255,255,0.03)'},ticks:{color:'#4A5568',font:{size:10},callback:v=>'$'+v.toFixed(0)}}},plugins:{legend:{display:false},tooltip:{backgroundColor:'#1C2540',titleColor:'#E8EDF5',bodyColor:'#8892A4',borderColor:'#1E2A45',borderWidth:1}},animation:{duration:600}}
+  });
+}
+
+// Portfolio charts
+function initPortCharts(){
+  if(portChartInst)portChartInst.destroy();
+  if(sectorChartInst)sectorChartInst.destroy();
+  const pc=document.getElementById('portChart');
+  if(pc){
+    portChartInst=new Chart(pc,{
+      type:'bar',
+      data:{
+        labels:['W1','W2','W3','W4','W5','W6','W7','W8'],
+        datasets:[{data:[1.2,2.4,-0.8,3.1,1.8,2.9,-0.4,7.02],backgroundColor:(ctx)=>ctx.raw>=0?'rgba(0,217,126,0.7)':'rgba(255,77,106,0.7)',borderRadius:4}]
+      },
+      options:{...chartDefaults,scales:{x:{grid:{display:false},ticks:{color:'#4A5568',font:{size:10}}},y:{grid:{color:'rgba(255,255,255,0.03)'},ticks:{color:'#4A5568',font:{size:10},callback:v=>v+'%'}}},animation:{duration:700}}
+    });
+  }
+  const sc=document.getElementById('sectorChart');
+  if(sc){
+    sectorChartInst=new Chart(sc,{
+      type:'pie',
+      data:{labels:['Tech','Consumer','Automotive'],datasets:[{data:[70,16,14],backgroundColor:['#6C63FF','#06B6D4','#FF4D6A'],borderWidth:0}]},
+      options:{...chartDefaults,plugins:{legend:{display:true,position:'bottom',labels:{color:'#8892A4',font:{size:10},padding:10,boxWidth:8}}},animation:{duration:700}}
+    });
+  }
+}
+
+// Init on load
+window.addEventListener('load',()=>{
+  initHomeCharts();
+  calcOrder();
+});
+</script>
+</body>
+</html>
